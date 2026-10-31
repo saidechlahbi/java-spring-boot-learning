@@ -1,0 +1,188 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Taskflow Workspace Chat</title>
+</head>
+
+<body>
+
+    <h1>Taskflow Workspace Chat</h1>
+
+    <label for="sender">Your name:</label>
+    <input id="sender" placeholder="Your name" value="User A">
+
+    <br><br>
+
+    <label for="workspaceId">Workspace ID:</label>
+    <input
+        id="workspaceId"
+        type="number"
+        placeholder="Workspace ID"
+        value="1"
+    >
+
+    <button onclick="connectToWorkspace()">Connect</button>
+    <button onclick="disconnectFromWorkspace()">Disconnect</button>
+
+    <p id="connectionStatus">Disconnected</p>
+
+    <hr>
+
+    <input id="message" placeholder="Write a message">
+    <button onclick="sendMessage()">Send</button>
+
+    <h2>Messages</h2>
+    <ul id="messages"></ul>
+
+    <script type="module">
+
+        import { Client } from
+        "https://cdn.jsdelivr.net/npm/@stomp/stompjs@7/esm6/index.js";
+
+        let client = null;
+        let connected = false;
+
+        // CONNECT
+        window.connectToWorkspace = () => {
+
+            const workspaceId =
+                document.getElementById("workspaceId").value;
+
+            if (!workspaceId || Number(workspaceId) <= 0) {
+                alert("Enter a valid Workspace ID");
+                return;
+            }
+
+            // Close previous connection
+            if (client) {
+                connected = false;
+                client.deactivate();
+            }
+
+            client = new Client({
+
+                brokerURL: "ws://localhost:8080/ws",
+
+                // Called when STOMP connection succeeds
+                onConnect: () => {
+
+                    connected = true;
+
+                    console.log("STOMP Connected!");
+
+                    document.getElementById("connectionStatus")
+                        .textContent = "Connected to Workspace " + workspaceId;
+
+                    const destination =
+                        `/topic/workspaces/${workspaceId}/messages`;
+
+                    // SUBSCRIBE
+                    client.subscribe(destination, (response) => {
+
+                        const message = JSON.parse(response.body);
+
+                        const li = document.createElement("li");
+
+                        li.textContent =
+                            `${message.sender}: ${message.content} (${message.timestamp})`;
+
+                        document.getElementById("messages")
+                            .appendChild(li);
+                    });
+
+                    console.log("Subscribed to:", destination);
+                },
+
+                // WebSocket connection error
+                onWebSocketError: (event) => {
+
+                    console.error("WebSocket error:", event);
+                },
+
+                // WebSocket connection closed
+                onWebSocketClose: (event) => {
+
+                    connected = false;
+
+                    document.getElementById("connectionStatus")
+                        .textContent = "Disconnected";
+
+                    console.log("WebSocket closed:", event);
+                },
+
+                // STOMP protocol error
+                onStompError: (frame) => {
+
+                    console.error("STOMP error:", frame);
+                }
+            });
+
+            // Start connection
+            client.activate();
+        };
+
+
+        // SEND MESSAGE
+        window.sendMessage = () => {
+
+            if (!client || !connected) {
+                alert("Connect to a workspace first");
+                return;
+            }
+
+            const sender =
+                document.getElementById("sender").value;
+
+            const workspaceId =
+                Number(document.getElementById("workspaceId").value);
+
+            const input =
+                document.getElementById("message");
+
+            if (sender.trim() === "" || input.value.trim() === "") {
+                return;
+            }
+
+            const chatMessage = {
+
+                sender: sender,
+                content: input.value,
+                workspaceId: workspaceId
+            };
+
+            // SEND TO SPRING BOOT
+            client.publish({
+
+                destination: "/app/chat",
+                body: JSON.stringify(chatMessage)
+            });
+
+            input.value = "";
+        };
+
+
+        // DISCONNECT
+        window.disconnectFromWorkspace = async () => {
+
+            if (client) {
+
+                connected = false;
+
+                await client.deactivate();
+
+                client = null;
+
+                document.getElementById("connectionStatus")
+                    .textContent = "Disconnected";
+
+                console.log("Client disconnected!");
+            }
+        };
+
+    </script>
+
+</body>
+</html>

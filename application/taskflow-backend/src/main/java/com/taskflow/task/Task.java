@@ -9,7 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
-import org.hibernate.annotations.Generated;
+import org.hibernate.annotations.CreationTimestamp;
 import java.time.LocalDateTime;
 
 @Entity  // kat9ol l JPA java persistence api hada class katrepresonti task table 
@@ -31,12 +31,11 @@ public class Task {
     @Column(nullable = false, length = 20)
     private String status = "TODO";
 
-    @Generated
+    @CreationTimestamp
     @Column(
         name = "created_at",
         nullable = false,
-        updatable = false,
-        insertable = false
+        updatable = false
     )
     private LocalDateTime createdAt;
 
