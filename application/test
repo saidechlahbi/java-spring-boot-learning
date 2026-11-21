@@ -1,0 +1,514 @@
+You are helping me with my 42 school project named ft_trans / CollabLab.
+
+IMPORTANT: I am still learning Spring Boot. I know Java basics, but I need slow, beginner-friendly explanations. Explain every step, class, method, variable, annotation, and flow in simple words before asking me to code it.
+
+IMPORTANT WORKING STYLE:
+- Do NOT edit or create my source code by yourself.
+- I am the one who writes the code.
+- Give me the code only when I explicitly ask for it.
+- Usually work step by step: explain one small change, wait for me to write it, then help me compile/test it.
+- When I paste a compiler error, explain exactly what it means, where it comes from, and what I should change.
+- Do not expose or repeat secrets from .env.
+- Do not run destructive commands.
+- Use simple English. My English is not perfect.
+- I work in WSL now, usually inside: ~/ft_trans
+- The repository may also exist on Windows, but WSL is the real working copy. Do not assume a Windows copy is current.
+
+PROJECT TEAM:
+There are four people:
+
+1. Me:
+- Spring Boot backend / real-time WebSocket service.
+- I own the service in:
+  src/backend/spring-realtime
+
+2. NestJS teammate:
+- Main backend.
+- Authentication.
+- JWT creation.
+- Prisma and PostgreSQL.
+- Users, workspaces, members, invitations, tasks, database persistence.
+
+3. Frontend teammate:
+- React/Vite frontend.
+- Must later use WebSocket events in the UI.
+
+4. DevOps teammate:
+- Docker, Docker Compose, Nginx, HTTPS, monitoring, deployment.
+
+PROJECT ARCHITECTURE:
+Browser
+  -> HTTPS / WSS
+Nginx at https://localhost:8443
+  -> /api forwards to NestJS
+  -> /ws forwards to Spring Boot
+NestJS at internal port 3000
+Spring Boot at internal port 8080
+PostgreSQL is used by NestJS/Prisma.
+
+Browser WebSocket URL:
+wss://localhost:8443/ws
+
+Direct Spring URL, only for local/internal testing:
+http://127.0.0.1:8080
+
+Spring Boot must not write directly to PostgreSQL for project data. NestJS owns Prisma, PostgreSQL, users, workspaces, tasks, messages, authorization, and persistent history. Spring owns live WebSocket connections, real-time delivery, presence, workspace rooms, and event broadcasts.
+
+RUNNING THE PROJECT:
+Usually:
+cd ~/ft_trans
+sudo make up
+
+Spring tests:
+cd ~/ft_trans/src/backend/spring-realtime
+./mvnw test
+
+Spring compilation:
+./mvnw compile
+
+The project uses Docker. Some one-time containers such as Prisma migration may exit successfully after completing their work. That is normal.
+
+AUTHENTICATION AGREEMENT:
+NestJS creates a JWT after login.
+
+JWT agreement:
+- Algorithm: HS256
+- Shared secret variable: JWT_SECRET
+- sub: numeric user ID
+- username: included
+- expiry: approximately one day
+- Browser stores the JWT in an HttpOnly access_token cookie.
+- Browser automatically sends that cookie during the WebSocket handshake.
+- Spring reads the cookie, validates the JWT signature and expiry using the same JWT_SECRET, then stores:
+  AuthenticatedUser(userId, username)
+  in the WebSocket session attributes.
+
+Never print JWT_SECRET or other secrets in code/logs.
+
+IMPORTANT INTERNAL SERVICE SECRET:
+NestJS and Spring share:
+REALTIME_INTERNAL_SECRET
+
+This is not a browser secret.
+It is only for internal NestJS <-> Spring communication.
+The request header is:
+X-Realtime-Internal-Secret
+
+The browser must never call Spring internal endpoints directly.
+
+CURRENT SPRING WEBSOCKET IMPLEMENTATION:
+The package is approximately:
+com.collablab.realtime.websocket
+
+Important classes already implemented:
+
+- JwtTokenValidator
+  Validates JWT signature, expiration, subject/user ID, and username.
+
+- JwtHandshakeInterceptor
+  Runs during the WebSocket handshake.
+  Reads access_token cookie.
+  Validates JWT.
+  Stores AuthenticatedUser in WebSocket session attributes.
+
+- AuthenticatedUser
+  Holds userId and username.
+
+- WebSocketConfig
+  Registers /ws and the handshake interceptor.
+  Allows frontend origin including:
+  https://localhost:8443
+
+- EchoWebSocketHandler
+  Despite its old name, it now handles authenticated workspace presence, room membership, revocation, and real-time broadcasts.
+
+- PresenceRegistry
+  Tracks whether a user has active WebSocket sessions globally.
+
+- WorkspaceRoomRegistry
+  Tracks active sessions inside each workspace room.
+  A workspace room is identified by workspaceId.
+  It tracks users, session IDs, and UserPresence data.
+  It supports joining, leaving, online user snapshots, revoking one user, and removing an entire workspace room.
+
+- WorkspaceAccessClient
+  Spring calls NestJS before allowing a user to join a workspace room:
+  GET /internal/realtime/workspaces/{workspaceId}/users/{userId}/access
+
+  It sends X-Realtime-Internal-Secret.
+  It has short connection/read timeouts.
+  It returns a status similar to:
+  ALLOWED
+  DENIED
+  UNAVAILABLE
+
+- WorkspaceAccessFence
+  Protects against this race:
+  A workspace authorization request starts, then user/workspace access is revoked before NestJS replies. Without a fence, an old successful reply could wrongly let the user join.
+  The fence version must be invalidated inside the presence lock during member and workspace revocation.
+
+- InternalRealtimeController
+  Spring controller for internal NestJS -> Spring requests.
+
+CURRENT WEBSOCKET EVENT FORMAT:
+WebSocket application messages should be JSON.
+
+Important events already implemented:
+
+1. workspace.join
+Browser sends:
+{
+  "event": "workspace.join",
+  "workspaceId": 2
+}
+
+2. workspace.presence.snapshot
+Spring sends this when joining:
+{
+  "event": "workspace.presence.snapshot",
+  "workspaceId": 2,
+  "data": {
+    "users": [
+      {
+        "userId": 4,
+        "username": "alice"
+      }
+    ]
+  }
+}
+
+3. user.online
+{
+  "event": "user.online",
+  "workspaceId": 2,
+  "data": {
+    "userId": 4,
+    "username": "alice"
+  }
+}
+
+4. user.offline
+Same data shape as user.online.
+
+5. workspace.access_revoked
+Spring sends this to the removed user’s affected sessions:
+{
+  "event": "workspace.access_revoked",
+  "workspaceId": 2,
+  "data": {
+    "message": "Your access to this workspace was revoked"
+  }
+}
+
+6. workspace.deleted
+Spring sends this to all sessions inside that workspace before cleaning up:
+{
+  "event": "workspace.deleted",
+  "workspaceId": 2,
+  "data": {
+    "message": "This workspace was deleted"
+  }
+}
+
+7. error
+Errors are JSON, for example:
+{
+  "event": "error",
+  "code": "workspace_access_denied",
+  "message": "Workspace access denied"
+}
+
+Known error codes include:
+- authentication_missing
+- invalid_workspace_join
+- workspace_access_denied
+- workspace_access_check_unavailable
+- workspace_access_changed
+
+CURRENT INTERNAL SPRING ENDPOINTS:
+All require:
+X-Realtime-Internal-Secret: <REALTIME_INTERNAL_SECRET>
+
+1. Revoke one workspace member:
+POST /internal/realtime/workspaces/{workspaceId}/users/{userId}/revoke
+
+Spring behavior:
+- invalidates the workspace access fence
+- removes all that user’s sessions from only that workspace room
+- sends workspace.access_revoked to the removed user’s affected sessions
+- broadcasts user.offline only if that user no longer has another tab in that workspace
+- does not affect the user’s connections to other workspaces
+- is idempotent: calling it again returns success with zero removed sessions
+
+2. Revoke/delete an entire workspace:
+POST /internal/realtime/workspaces/{workspaceId}/revoke
+
+Spring behavior:
+- invalidates workspace access fence
+- removes all sessions from that workspace room
+- sends workspace.deleted to those sessions
+- cleans up the room
+- is idempotent
+
+3. Broadcast an internal real-time task event:
+POST /internal/realtime/events
+
+Allowed event names:
+- task.created
+- task.updated
+- task.deleted
+
+Example:
+{
+  "event": "task.created",
+  "workspaceId": 2,
+  "data": {
+    "task": {
+      "id": 101,
+      "title": "Test task"
+    }
+  }
+}
+
+Spring validates:
+- internal secret
+- valid positive workspace ID
+- allowed event name
+- data is a JSON object
+
+Then Spring broadcasts it only to sessions currently joined to that workspace room.
+
+The endpoint returns:
+{
+  "event": "task.created",
+  "workspaceId": 2,
+  "accepted": true
+}
+
+COMPLETED WORK:
+- Spring Boot service created.
+- Health endpoint created.
+- WebSocket /ws endpoint created.
+- JWT validation works.
+- Browser cookie authentication during WebSocket handshake works.
+- Presence tracking works.
+- Workspace rooms work.
+- NestJS workspace access authorization check works.
+- NestJS timeout/unavailable case returns JSON error rather than waiting forever.
+- Presence snapshot works.
+- Workspace switch sends offline event to old room when the last tab leaves.
+- Member revocation endpoint works.
+- Workspace deletion/revocation endpoint works.
+- Access-fence invalidation was added for revoke operations.
+- Task created/updated/deleted broadcast endpoint works.
+- Maven build/tests passed after recent work.
+- Manual browser tests confirmed WSS connection, room joining, presence snapshot, online event, revocation notices, workspace deletion notice, and task.created broadcast.
+
+KNOWN CROSS-TEAM BLOCKER:
+The invitation flow is not fully working yet. Because of this, full real testing with Alice and Bob inside the same workspace can be blocked.
+
+Do not “fix” invitations in Spring. That is NestJS/frontend work. Help me report what needs to be tested after it works.
+
+CURRENT TEAM AGREEMENT FOR MESSAGING:
+We changed the plan:
+
+1. Workspace group messages:
+- Each workspace has exactly one default channel.
+- There are NOT multiple channels per workspace.
+- Spring will use workspaceId as the room ID.
+- Every workspace group message belongs to the workspace’s only default channel.
+
+2. Private/direct messages:
+- Any authenticated user may message any existing user.
+- Two users do NOT need to share a workspace.
+- Offline recipient still receives message later through message history because NestJS saves it in PostgreSQL.
+
+IMPORTANT: GROUP MESSAGES AND PRIVATE MESSAGES ARE NOT IMPLEMENTED YET.
+They are the main remaining feature work for Spring.
+
+REMAINING WORK, IN ORDER:
+
+A. Integrate existing Spring endpoints with NestJS
+NestJS teammate must call Spring only after its database transaction succeeds:
+
+- After member removed or member leaves:
+  POST /internal/realtime/workspaces/{workspaceId}/users/{userId}/revoke
+
+- After workspace deleted:
+  POST /internal/realtime/workspaces/{workspaceId}/revoke
+
+- After task created, updated, deleted:
+  POST /internal/realtime/events
+
+Do not make Spring call these endpoints itself. NestJS owns database changes and calls Spring after success.
+
+B. Full end-to-end testing once invitations work
+Test with two real users in same workspace:
+
+- Alice joins workspace.
+- Bob joins same workspace.
+- Bob receives snapshot containing Alice.
+- Both see user.online/user.offline.
+- Alice moves from workspace A to workspace B.
+- Bob in A receives Alice user.offline if Alice’s last tab left A.
+- Remove Bob through the real NestJS member API.
+- NestJS calls Spring revoke endpoint.
+- Bob receives workspace.access_revoked.
+- Bob no longer receives workspace events.
+- Delete workspace through real NestJS API.
+- NestJS calls Spring workspace revoke endpoint.
+- Connected members receive workspace.deleted.
+- Stop NestJS temporarily and test that Spring returns workspace_access_check_unavailable for a join.
+
+C. Implement workspace group messages
+This should be implemented before direct messages because it uses existing workspace rooms.
+
+Required design:
+1. Browser sends a WebSocket JSON message, for example:
+{
+  "event": "workspace.message.send",
+  "workspaceId": 2,
+  "data": {
+    "text": "Hello team"
+  }
+}
+
+2. Spring gets sender identity from validated AuthenticatedUser session.
+Never trust senderUserId sent by browser.
+
+3. Spring confirms the browser session is currently in that workspace room.
+
+4. Spring calls a NEW protected NestJS internal endpoint to validate, save, and return the canonical saved message.
+
+Suggested NestJS endpoint:
+POST /internal/realtime/workspace-messages
+
+Suggested Spring -> NestJS body:
+{
+  "workspaceId": 2,
+  "senderUserId": 4,
+  "text": "Hello team"
+}
+
+NestJS must:
+- verify REALTIME_INTERNAL_SECRET
+- validate sender and workspace
+- verify the sender is an active workspace member
+- validate text is non-empty after trim
+- enforce a max length, e.g. 2000 characters
+- save the message in PostgreSQL
+- return canonical saved message with IDs/timestamp
+
+5. Only after NestJS successfully saves it:
+Spring broadcasts to the workspace room:
+{
+  "event": "workspace.message.created",
+  "workspaceId": 2,
+  "data": {
+    "message": {
+      "id": 123,
+      "workspaceId": 2,
+      "senderUserId": 4,
+      "text": "Hello team",
+      "createdAt": "..."
+    }
+  }
+}
+
+6. NestJS later provides history:
+GET /workspaces/{workspaceId}/messages
+
+D. Implement private/direct messages
+Do this after workspace group messages.
+
+Required design:
+1. Browser sends:
+{
+  "event": "direct-message.send",
+  "data": {
+    "recipientUserId": 8,
+    "text": "Hello"
+  }
+}
+
+2. Spring obtains senderUserId from JWT authenticated session.
+Never accept senderUserId from browser.
+
+3. Spring calls NEW NestJS internal endpoint.
+
+Suggested endpoint:
+POST /internal/realtime/direct-messages
+
+Suggested Spring -> NestJS payload:
+{
+  "senderUserId": 4,
+  "recipientUserId": 8,
+  "text": "Hello"
+}
+
+NestJS must:
+- validate internal secret
+- validate positive IDs
+- confirm sender and recipient exist
+- allow any authenticated existing user to message any existing user
+- validate text
+- save direct message in PostgreSQL
+- return saved canonical message
+
+4. Spring must add/use a user-session registry to deliver the saved event to all active recipient WebSocket sessions.
+
+Recipient receives:
+{
+  "event": "direct-message.created",
+  "data": {
+    "message": {
+      "id": 555,
+      "senderUserId": 4,
+      "recipientUserId": 8,
+      "text": "Hello",
+      "createdAt": "..."
+    }
+  }
+}
+
+It is useful to also send the canonical event to sender’s other tabs.
+
+5. If recipient is offline:
+- NestJS still saves message.
+- Spring has no recipient WebSocket session to deliver to.
+- Recipient gets it later through history endpoint.
+
+6. NestJS later provides:
+GET /direct-messages/{otherUserId}
+
+E. Tests and code quality after messaging
+Add/complete tests for:
+- member revocation
+- workspace revocation
+- repeated idempotent revoke
+- access fence race
+- workspace switch offline event
+- presence snapshot
+- NestJS timeout/unavailable
+- task event endpoint
+- group message validation/save/broadcast
+- direct message validation/save/delivery
+- offline direct-message recipient
+- malformed browser JSON
+- failed WebSocket recipient send must not stop broadcast to remaining recipients
+
+F. Final review / cleanup
+- Confirm every intended WebSocket application reply is JSON.
+- There may still be an old legacy plain-text Echo fallback for malformed/non-JSON messages. Discuss whether team wants to remove it or convert it into JSON error/echo event.
+- Remove debug System.out.println if team wants normal Spring logging.
+- Never commit .env or secrets.
+- Confirm Docker Compose injects JWT_SECRET and REALTIME_INTERNAL_SECRET into Spring.
+- Open PRs, respond to reviewer feedback, and test Docker build.
+
+HOW TO HELP ME:
+- First tell me which remaining task we are doing.
+- Explain the full request flow from browser -> Spring -> NestJS -> PostgreSQL -> Spring -> browser.
+- Explain why each class is needed before giving code.
+- Give me one small step at a time.
+- I will write code, run ./mvnw test, and paste the result.
+- Do not rush into large code dumps unless I explicitly say “give me the full code”.
