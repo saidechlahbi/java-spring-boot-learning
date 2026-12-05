@@ -1,0 +1,75 @@
+Summary: How your Spring real-time service works
+Your service is a Java application built with Spring Boot. It handles live WebSocket connections, tracks online presence, and sends real-time events. NestJS owns persistent data and workspace authorization; Spring asks NestJS for those checks and does not write project data directly to PostgreSQL.
+Tools and framework
+- Java 25 is the version the project targets. The Dockerfile uses Eclipse Temurin 25. The local environment I inspected had Java 17, so it does not match the project target.
+- Spring Boot 4.1.1 starts and configures the service. It also manages versions for many Spring dependencies.
+- Spring Framework provides the underlying Spring features, such as dependency injection, Spring MVC, and WebSocket support. Its exact version is managed by Spring Boot in this project.
+- Maven 3.10.0 is configured in the Maven Wrapper settings. The wrapper script version is 3.3.4. Maven downloads dependencies, compiles code, runs tests when asked, and packages the app.
+- Auth0 Java JWT 4.6.2 is the library your code uses to validate JWTs.
+- Your POM does not include the Spring Security dependency. Your service has its own JWT and internal-secret checks, but those are custom code rather than Spring Security’s filter-chain system.
+A library provides code your application calls. A framework provides structure and calls your code at the right time. A Maven dependency is a library or framework Maven downloads. A Spring Boot starter groups commonly used dependencies.
+Beans, components, and configuration
+A bean is an object Spring creates and manages. Classes marked with @Component, @RestController, or @Configuration can become beans.
+
+Dependency injection means Spring supplies a bean’s required objects, commonly through its constructor. For example, WebSocketConfig receives the handshake interceptor and WebSocket handler from Spring.
+
+@Configuration marks a class that sets up application features. @EnableWebSocket enables Spring’s WebSocket support. @Value lets Spring supply configuration values to a constructor. An annotation is metadata Spring reads to decide how to create or use a class or method.
+Tomcat, containers, and Spring MVC
+There are three different “containers” in this architecture:
+- Docker container runs the packaged service in an isolated environment.
+- Tomcat servlet container accepts HTTP connections and manages web request processing.
+- Spring container creates and connects Spring beans.
+Your Dockerfile runs the Spring Boot JAR. Spring Boot starts embedded Tomcat inside the same Java process. Tomcat listens on port 8080 by default. The Dockerfile’s EXPOSE 8080 describes the container’s service port.
+
+Spring MVC handles HTTP requests. Its central servlet, DispatcherServlet, is the front controller: it coordinates request handling by finding the matching route, preparing method arguments, calling the controller, and organizing the response.
+
+A controller contains your endpoint methods. For instance, @GetMapping("/health") maps an HTTP GET request to the health method. Spring MVC uses handler mappings to find that route. Handler adapters invoke the method, and HTTP message converters turn JSON request bodies into Java objects or Java return values into JSON.
+HTTP request flow
+For a request such as GET /health:
+Client or Nginx
+  → Tomcat connector reads the HTTP request
+  → DispatcherServlet receives it
+  → Spring MVC matches GET /health
+  → HealthController.health() runs
+  → Spring converts its result to an HTTP response
+  → Tomcat sends the response
+Tomcat reads the HTTP method and path from the network request. Spring MVC knows which controller method matches them.
+
+In your usual architecture, the browser connects to Nginx over HTTPS/WSS at localhost:8443. Nginx forwards /api requests to NestJS and /ws connections to Spring. Spring is available internally on port 8080.
+WebSocket authentication and message flow
+A WebSocket begins with an HTTP handshake. Your WebSocketConfig registers /ws and attaches JwtHandshakeInterceptor.
+Browser requests /ws with access_token cookie
+  → Tomcat receives the HTTP handshake
+  → Spring WebSocket setup routes it
+  → JwtHandshakeInterceptor reads the cookie
+  → JwtTokenValidator checks the JWT
+  → AuthenticatedUser is saved in the session
+  → connection upgrades to WebSocket
+  → EchoWebSocketHandler handles later messages
+The JWT establishes the user’s identity. Workspace access is a separate check: Spring asks NestJS whether that user may join the workspace.
+
+After the connection is upgraded, messages are WebSocket frames handled by EchoWebSocketHandler, not new HTTP controller requests.
+Security responsibilities
+Your code currently performs these checks without Spring Security:
+- JwtTokenValidator verifies the JWT signature and expiry and reads the user ID and username.
+- JwtHandshakeInterceptor validates the browser’s JWT during the WebSocket handshake.
+- RealtimeInternalSecretValidator checks the shared secret on internal NestJS-to-Spring HTTP requests.
+- WorkspaceAccessClient asks NestJS to verify workspace membership.
+Spring Security could be configured to help with HTTP and WebSocket authentication, but it would need explicit setup for your cookie, JWT claims, and internal-secret header.
+Presence, workspace rooms, and events
+PresenceRegistry tracks users’ active connections globally. WorkspaceRoomRegistry tracks sessions inside individual workspace rooms. A room uses the workspace ID and can provide online-user snapshots, join/leave behavior, and revocation cleanup.
+
+When a browser asks to join a workspace:
+Browser sends workspace.join
+  → Spring reads AuthenticatedUser from the WebSocket session
+  → Spring asks NestJS to check workspace access
+  → Spring adds the session to the workspace room if allowed
+  → Spring sends a presence snapshot
+  → Spring broadcasts online/offline changes as sessions join or leave
+NestJS can also call Spring’s internal endpoints after its database transaction succeeds. Spring then revokes a member’s room access, removes a workspace’s sessions, or broadcasts allowed task events.
+Responsibilities by service
+- Spring Boot: WebSocket connections, live delivery, presence, workspace rooms, and broadcasts.
+- NestJS: authentication and JWT creation, workspace authorization, Prisma, PostgreSQL, persistent messages and tasks, and history APIs.
+- Nginx / DevOps: HTTPS/WSS entry point, request routing, Docker Compose, monitoring, and deployment.
+- Frontend: browser UI and WebSocket event handling.
+The central idea is that Tomcat carries web traffic, Spring Boot creates and coordinates the app, Spring MVC routes HTTP requests, Spring WebSocket handles live connections, and your code performs the project-specific authentication, access checks, presence tracking, and event delivery.
