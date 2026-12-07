@@ -1,0 +1,76 @@
+---
+title: NestJS services and infrastructure classes
+---
+%% id: nestjs-classes
+classDiagram
+    direction LR
+    class PrismaService {
+      <<PrismaClient>>
+      +constructor(ConfigService)
+    }
+    class AuthService {
+      +register(dto)
+      +login(dto) access_token
+      +createAccessToken(userId, username)
+      +getUserInfo(userId)
+    }
+    class JwtStrategy {
+      <<PassportStrategy jwt>>
+      cookie access_token → validate(payload)
+      returns userId, username
+    }
+    class JwtAuthGuard {
+      <<AuthGuard jwt>>
+    }
+    class RealtimeInternalGuard {
+      <<CanActivate>>
+      checks X-Realtime-Internal-Secret
+    }
+    class RealtimeService {
+      -sendRequestWithRetry(url, body)
+      +publishEvent(payload)
+      +revokeWorkspaceAccess(workspaceId, userId)
+      +revokeWorkspace(workspaceId)
+      +notifyUser(userId, type)
+    }
+    class WorkspacesService {
+      +createWorkspace() +getAllWorkspaces()
+      +getWorkspace() +modifyWorkspace() +deleteWorkspace()
+      +getWorkspaceMembers() +leaveWorkspace()
+      +removeMember() +updateMemberRole()
+      +getWorkspaceAccess()
+    }
+    class InvitationsService {
+      +createInvitation() +getMyInvitations()
+      +acceptInvitation() +declineInvitation()
+    }
+    class TasksService {
+      +createTask() +getWorkspaceTasks()
+      +updateTask() +deleteTask()
+      -validateDueDate()
+    }
+    class FriendsService {
+      +sendFriendRequest() +getFriendRequests()
+      +acceptFriendRequest() +declineFriendRequest()
+      +cancelFriendRequest() +getFriends() +removeFriendship()
+    }
+    class MessagesService {
+      +createDirectMessage() +getDirectMessages()
+      +createWorkspaceMessage() +getWorkspaceMessages()
+    }
+    class ProfileService {
+      +getUserByUsername() +getUserProfile() +getProfile()
+      +modifyProfile() +uploadAvatar() +deleteAvatar()
+    }
+    JwtAuthGuard ..> JwtStrategy : uses
+    AuthService --> PrismaService
+    ProfileService --> PrismaService
+    MessagesService --> PrismaService
+    WorkspacesService --> PrismaService
+    WorkspacesService --> RealtimeService
+    InvitationsService --> PrismaService
+    InvitationsService --> RealtimeService
+    TasksService --> PrismaService
+    TasksService --> RealtimeService
+    FriendsService --> PrismaService
+    FriendsService --> RealtimeService

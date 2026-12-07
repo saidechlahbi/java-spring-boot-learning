@@ -1,0 +1,16 @@
+---
+title: Invitation status life cycle
+---
+%% id: invitation-states
+stateDiagram-v2
+    [*] --> PENDING: admin invites (row created)
+    PENDING --> ACCEPTED: invitee accepts before expiresAt<br/>→ membership created or reactivated
+    PENDING --> DECLINED: invitee declines
+    PENDING --> PENDING: expired (expiresAt passed)<br/>status stays PENDING, hidden from lists
+    ACCEPTED --> PENDING: re-invited after the user left
+    DECLINED --> PENDING: re-invited (same row renewed)
+    note right of PENDING
+        Valid for 7 days.
+        CANCELLED exists in the enum
+        but no code sets it.
+    end note

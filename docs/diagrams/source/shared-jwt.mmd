@@ -1,0 +1,19 @@
+---
+title: One JWT, two verifiers
+---
+%% id: shared-jwt
+flowchart LR
+    L["POST /api/auth/login"] --> N["NestJS AuthService<br/>bcrypt.compare → jwtService.sign<br/>{sub: userId, username}, HS256, exp 1 day"]
+    N -- "Set-Cookie: access_token=…; HttpOnly; SameSite=Lax; Path=/" --> B["Browser cookie jar"]
+    B -- "Cookie on every /api request" --> V1["NestJS JwtStrategy<br/>reads req.cookies.access_token"]
+    B -- "Cookie on the /ws handshake" --> V2["Spring JwtTokenValidator<br/>java-jwt, HMAC256, requires sub, username, exp"]
+    S[("JWT_SECRET<br/>in src/.env")] -.-> N & V1 & V2
+
+    classDef nestc fill:#FDE7E4,stroke:#B42318,color:#4A1410
+    classDef springc fill:#DCF2E4,stroke:#1F7A4D,color:#123D27
+    classDef client fill:#DCEBF7,stroke:#1D5F8C,color:#12324A
+    classDef datac fill:#FEF0C7,stroke:#B54708,color:#4A2604
+    class L,N,V1 nestc
+    class V2 springc
+    class B client
+    class S datac

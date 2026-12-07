@@ -1,0 +1,26 @@
+---
+title: CollabLab system context
+---
+%% id: system-context
+flowchart TB
+    user(["👤 Team member<br/>(web browser)"])
+    operator(["🛠️ Team operator<br/>(developer on the host)"])
+    ci(["⚙️ GitHub Actions<br/>(CI pipeline)"])
+
+    subgraph host["Docker host — one machine, started with make up"]
+        system["<b>CollabLab</b><br/>Workspaces · tasks · chat · presence<br/>friends · direct messages"]
+        ops["Monitoring and backups<br/>Prometheus · Grafana · backup service"]
+    end
+
+    user -- "HTTPS pages and REST API<br/>WSS live events<br/>https://localhost:8443" --> system
+    operator -- "make up / make backup / make db-restore" --> host
+    operator -- "Grafana http://localhost:3001<br/>Prometheus http://localhost:9090" --> ops
+    ops -. "health probes, metrics, daily backups" .-> system
+    ci -- "builds images, runs tests<br/>on each pull request to main" --> system
+
+    classDef actor fill:#DCEBF7,stroke:#1D5F8C,color:#12324A
+    classDef sys fill:#DCF2E4,stroke:#1F7A4D,color:#123D27
+    classDef ops fill:#F2F4F3,stroke:#64776B,color:#22342A
+    class user,operator,ci actor
+    class system sys
+    class ops ops

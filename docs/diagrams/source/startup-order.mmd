@@ -1,0 +1,20 @@
+---
+title: Container dependencies (depends_on)
+---
+%% id: startup-order
+flowchart LR
+    DB["db<br/>healthy: pg_isready"] --> MIG["prisma-migrate<br/>completed successfully"]
+    MIG --> NE["backend-nestjs<br/>healthy: GET /health/database"]
+    DB --> NE
+    MIG --> BK["backups<br/>healthy: backup.sh health"]
+    DB --> BK
+    BK -- "started" --> BE["backup-exporter"]
+    DB --> MDI["monitoring-db-init<br/>completed"] --> PE["postgres-exporter"]
+    SP["backend-spring"]:::free
+    FE["frontend"]:::free
+    PR["prometheus"]:::free
+    GR["grafana"]:::free
+    BB["blackbox-exporter"]:::free
+    UK["status-page"]:::free
+
+    classDef free fill:#F2F4F3,stroke:#64776B,color:#22342A,stroke-dasharray:4 3

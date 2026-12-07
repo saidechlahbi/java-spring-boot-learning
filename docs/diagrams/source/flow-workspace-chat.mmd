@@ -1,0 +1,28 @@
+---
+title: Sending a workspace chat message
+---
+%% id: flow-workspace-chat
+sequenceDiagram
+    autonumber
+    actor A as Alice
+    participant C as Chats.jsx + useWorkspaceChat
+    participant WC as useWorkspaceConnection (chat socket)
+    participant S as Spring handler
+    participant N as NestJS MessagesService
+    participant DB as PostgreSQL
+    participant B as Bob (same room)
+    C->>WC: open socket, send workspace.join
+    S-->>WC: workspace.presence.snapshot → status "connected"
+    C->>N: GET /api/workspaces/2/messages + GET /api/workspaces/2/members
+    N-->>C: history + authors
+    A->>C: types "Hello team", Enter
+    C->>WC: sendToWorkspace(text) → pending (15 s timer)
+    WC->>S: {"event":"workspace.message.send","workspaceId":2,"data":{"text":"Hello team"}}
+    S->>S: text 1..2000? session joined room 2?
+    S->>N: POST /internal/realtime/workspaces/2/messages {senderUserId, text}
+    N->>DB: active member? INSERT "Message"
+    N-->>S: 201 {id, createdAt, …}
+    S-->>WC: workspace.message.created {message}
+    S-->>B: workspace.message.created {message}
+    WC->>C: same sender and same text as the pending send → resolved → clear composer
+    C->>C: merge with history by id, sort by (createdAt, id)

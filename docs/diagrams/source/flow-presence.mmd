@@ -1,0 +1,23 @@
+---
+title: Opening a workspace and closing the tab
+---
+%% id: flow-presence
+sequenceDiagram
+    autonumber
+    actor A as Alice
+    participant WL as WorkspaceLayout + useWorkspacePresence
+    participant S as Spring handler
+    participant N as NestJS
+    participant R as Other members in room 2
+    A->>WL: opens /workspaces/2/members
+    WL->>S: {"event":"workspace.join","workspaceId":2} (global socket)
+    S->>N: GET /internal/realtime/workspaces/2/users/alice/access
+    N-->>S: 200 {authorized: true}
+    S->>S: lock · fence still current · room.join → first session of Alice in room 2
+    S-->>WL: workspace.presence.snapshot {users: [...]}
+    S-->>R: user.online {userId, username} (after per-recipient access check)
+    WL-->>A: Members page shows green dots
+    A->>WL: closes the tab
+    WL--xS: socket closed
+    S->>S: afterConnectionClosed: room.leave → last session of Alice in room 2
+    S-->>R: user.offline {userId}

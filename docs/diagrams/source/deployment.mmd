@@ -1,0 +1,71 @@
+---
+title: Deployment — containers, host ports and volumes
+---
+%% id: deployment
+flowchart TB
+    subgraph host["Docker host (127.0.0.1 only)"]
+        direction TB
+        p8443(["127.0.0.1:8443 HTTPS"])
+        p8081(["127.0.0.1:8081 HTTP → redirect"])
+        p3000(["127.0.0.1:3000 HTTP"])
+        p8080(["127.0.0.1:8080 HTTP"])
+        p5433(["127.0.0.1:5433 PostgreSQL"])
+        p9090(["127.0.0.1:9090 HTTP"])
+        p3001(["127.0.0.1:3001 HTTP"])
+        p3002(["127.0.0.1:3002 HTTP"])
+        certs[/"src/certs (bind mount, read-only)"/]
+
+        subgraph net["Compose default network (DNS by service name)"]
+            FE["frontend<br/>nginx :80 :443"]
+            NE["backend-nestjs :3000"]
+            SP["backend-spring :8080"]
+            DB["db (postgres:18) :5432"]
+            MIG["prisma-migrate (one-shot)"]
+            BK["backups"]
+            MDI["monitoring-db-init (one-shot)"]
+            PE["postgres-exporter :9187"]
+            BB["blackbox-exporter :9115"]
+            BE["backup-exporter :9100"]
+            PR["prometheus :9090"]
+            GR["grafana :3000"]
+            UK["status-page (Uptime Kuma) :3001"]
+        end
+
+        v1[("postgres_data")]
+        v2[("avatar_uploads")]
+        v3[("collablab_backups (external)")]
+        v4[("collablab_prometheus (external)")]
+        v5[("collablab_grafana (external)")]
+        v6[("collablab_status (external)")]
+    end
+
+    p8443 --> FE
+    p8081 --> FE
+    p3000 --> NE
+    p8080 --> SP
+    p5433 --> DB
+    p9090 --> PR
+    p3001 --> GR
+    p3002 --> UK
+    certs --> FE
+    DB --- v1
+    NE --- v2
+    BK --- v3
+    BK -. "read-only" .- v2
+    BE -. "read-only" .- v3
+    PR --- v4
+    GR --- v5
+    UK --- v6
+
+    classDef edgec fill:#ECEBF5,stroke:#5B5B7A,color:#24243A
+    classDef nestc fill:#FDE7E4,stroke:#B42318,color:#4A1410
+    classDef springc fill:#DCF2E4,stroke:#1F7A4D,color:#123D27
+    classDef datac fill:#FEF0C7,stroke:#B54708,color:#4A2604
+    classDef opsc fill:#F2F4F3,stroke:#64776B,color:#22342A
+    classDef port fill:#FFFFFF,stroke:#1D5F8C,color:#12324A
+    class FE edgec
+    class NE,MIG nestc
+    class SP springc
+    class DB,v1,v2,v3,v4,v5,v6,certs datac
+    class BK,MDI,PE,BB,BE,PR,GR,UK opsc
+    class p8443,p8081,p3000,p8080,p5433,p9090,p3001,p3002 port

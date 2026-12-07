@@ -1,0 +1,21 @@
+---
+title: Dashboard loading
+---
+%% id: flow-dashboard
+sequenceDiagram
+    autonumber
+    participant D as Dashboard.jsx
+    participant N as NestJS
+    par user
+        D->>N: GET /api/auth/me
+    and notifications
+        D->>N: GET /api/invitations/me
+        D->>N: GET /api/friends/requests
+    and workspaces and tasks
+        D->>N: GET /api/workspaces
+        N-->>D: [w1, w2, … wN]
+        loop for each workspace
+            D->>N: GET /api/workspaces/wi/tasks
+        end
+    end
+    D->>D: tasksInProgress = count(IN_PROGRESS)<br/>recentTasks = 5 newest by createdAt

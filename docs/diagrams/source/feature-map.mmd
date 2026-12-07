@@ -1,0 +1,26 @@
+---
+title: How the product features depend on each other
+---
+%% id: feature-map
+flowchart TB
+    A[Account and session] --> P[Profile and avatar]
+    A --> W[Workspaces]
+    A --> F[Friends]
+    W --> M[Members and roles]
+    M --> I[Invitations]
+    I -- "accepted invitation creates a membership" --> M
+    M --> T[Task board]
+    M --> C[Workspace chat]
+    M --> PR[Workspace presence]
+    F --> DM[Direct messages]
+    A --> DM
+    I -- "live counter" --> N[Notifications]
+    F -- "live counter" --> N
+    T --> D[Dashboard]
+    W --> D
+    N --> D
+
+    classDef core fill:#DCEBF7,stroke:#1D5F8C,color:#12324A
+    classDef live fill:#DCF2E4,stroke:#1F7A4D,color:#123D27
+    class A,P,W,M,I,T,F,D core
+    class C,PR,DM,N live

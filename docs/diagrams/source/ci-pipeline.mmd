@@ -1,0 +1,14 @@
+---
+title: GitHub Actions — jobs run on every pull request and push to main
+---
+%% id: ci-pipeline
+flowchart LR
+    T(["pull_request / push → main"]) --> J1 & J2 & J3 & J4 & J5
+    J1["repository<br/>required files · db scripts syntax<br/>compose config · docker compose build<br/>(Spring tests run here) · promtool check"]
+    J2["database<br/>tests/database-tools.sh<br/>tests/backup-service.py"]
+    J3["monitoring<br/>tests/monitoring.py<br/>(isolated Docker project)"]
+    J4["frontend<br/>npm ci · eslint · vite build"]
+    J5["nestjs<br/>vitest unit · prisma migrate deploy<br/>SQL constraint tests · e2e tests · oxlint · nest build<br/>(PostgreSQL service container)"]
+
+    classDef opsc fill:#F2F4F3,stroke:#64776B,color:#22342A
+    class T,J1,J2,J3,J4,J5 opsc

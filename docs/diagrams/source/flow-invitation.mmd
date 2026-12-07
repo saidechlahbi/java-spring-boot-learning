@@ -1,0 +1,25 @@
+---
+title: Invite → live notification → accept
+---
+%% id: flow-invitation
+sequenceDiagram
+    autonumber
+    actor A as Admin
+    participant N as NestJS InvitationsService
+    participant DB as PostgreSQL
+    participant S as Spring
+    participant H as Invitee's Header / Notifications
+    actor I as Invitee
+    A->>N: POST /api/workspaces/2/invitations {username: "bob"}
+    N->>DB: workspace exists, actor is ADMIN, Bob exists, not self
+    N->>DB: BEGIN · lock workspace (FOR KEY SHARE) · lock invitation row (FOR UPDATE)<br/>not an active member? no valid pending invitation?<br/>INSERT or renew (status PENDING, expiresAt +7 days) · COMMIT
+    N->>S: POST /internal/realtime/users/7/notifications {type: workspace_invitation}
+    S-->>H: notification.changed (to every open tab of Bob)
+    H->>N: GET /api/invitations/me + GET /api/friends/requests
+    N-->>H: pending lists → bell counter = invitations + received requests
+    N-->>A: 201 {invitation}
+    I->>H: Accept
+    H->>N: POST /api/invitations/15/accept
+    N->>DB: BEGIN · invitee? PENDING? not expired? lock workspace<br/>UPDATE Invitation → ACCEPTED (conditional)<br/>INSERT WorkspaceMember or SET leftAt = NULL, role = MEMBER · COMMIT
+    N-->>H: 201 {invitation}
+    H->>H: dispatch "invitations-updated" → counters reload

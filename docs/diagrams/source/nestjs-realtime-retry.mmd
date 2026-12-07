@@ -1,0 +1,16 @@
+---
+title: RealtimeService retry logic
+---
+%% id: nestjs-realtime-retry
+flowchart TD
+    A([call]) --> B["attempt i = 1..3<br/>POST with 3 s timeout"]
+    B --> C{response?}
+    C -- "2xx" --> OK([return JSON body])
+    C -- "4xx" --> E4([throw InternalServerErrorException<br/>no retry])
+    C -- "5xx, timeout,<br/>connection error" --> D{i < 3?}
+    D -- yes --> W["wait 1 s"] --> B
+    D -- no --> E5([throw ServiceUnavailableException])
+    E4 & E5 --> L["caller catches and logs with console.error<br/>user request still succeeds"]
+
+    classDef nestc fill:#FDE7E4,stroke:#B42318,color:#4A1410
+    class A,B,C,D,W,OK,E4,E5,L nestc

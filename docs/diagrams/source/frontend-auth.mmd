@@ -1,0 +1,27 @@
+---
+title: Frontend session handling
+---
+%% id: frontend-auth
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant L as Login page
+    participant PR as ProtectedRoute
+    participant WSP as WebSocketProvider
+    participant API as NestJS (/api)
+    participant RT as Spring (/ws)
+    U->>L: identifier + password
+    L->>API: POST /auth/login
+    API-->>L: 200 + Set-Cookie access_token (HttpOnly)
+    L->>PR: navigate("/")
+    PR->>API: GET /auth/me (cookie)
+    alt 200
+        API-->>PR: {id, username, …}
+        PR->>WSP: render private routes
+        WSP->>API: GET /auth/me (second call, its own useCurrentUser)
+        WSP->>RT: new WebSocket(wss://…/ws) (cookie sent automatically)
+    else 401
+        PR-->>U: Navigate to /login
+    end
+    U->>API: Header "Log out" → POST /auth/logout
+    API-->>U: cookie cleared → navigate("/login")

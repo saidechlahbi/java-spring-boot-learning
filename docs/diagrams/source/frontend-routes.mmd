@@ -1,0 +1,34 @@
+---
+title: Route tree and the wrappers around each page
+---
+%% id: frontend-routes
+flowchart TB
+    Root["BrowserRouter → App.jsx"]
+    Root --> AL["AuthLayout"]
+    AL --> R1["/login → Login"]
+    AL --> R2["/register → Register"]
+    Root --> L1["/privacy-policy → PrivacyPolicy"]
+    Root --> L2["/terms-of-service → TermsOfService"]
+    Root --> PR["ProtectedRoute<br/>(useCurrentUser → GET /auth/me)"]
+    PR --> WSP["WebSocketProvider<br/>(global socket)"]
+    WSP --> DMP["DirectMessageProvider"]
+    DMP --> LAY["Layout: Sidebar + Header"]
+    LAY --> P1["/ → Dashboard"]
+    LAY --> P2["/workspaces → Workspaces"]
+    LAY --> P3["/messages → Messages"]
+    LAY --> P4["/notifications → Notifications"]
+    LAY --> P5["/profile → Profile"]
+    LAY --> P6["/friends → Friends"]
+    DMP --> WL["WorkspaceLayout: SidebarWorkspace + Header<br/>loads GET /workspaces/:id<br/>joins the room (useWorkspacePresence)"]
+    WL --> W1["/workspaces/:id → WorkspaceDetail"]
+    WL --> W2["…/tasks → Tasks"]
+    WL --> W3["…/chats → Chats"]
+    WL --> W4["…/calendarpage → CalendarPage"]
+    WL --> W5["…/members → Members"]
+
+    classDef pub fill:#F2F4F3,stroke:#64776B,color:#22342A
+    classDef guard fill:#ECEBF5,stroke:#5B5B7A,color:#24243A
+    classDef page fill:#DCEBF7,stroke:#1D5F8C,color:#12324A
+    class AL,R1,R2,L1,L2 pub
+    class PR,WSP,DMP,LAY,WL guard
+    class P1,P2,P3,P4,P5,P6,W1,W2,W3,W4,W5 page

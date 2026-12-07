@@ -1,0 +1,17 @@
+---
+title: Frontend dependencies (simplified)
+---
+%% id: frontend-dependencies
+flowchart TB
+    main[main.jsx]:::client --> App[App.jsx routes]:::client
+    App -- "protected routes" --> WSP[WebSocketProvider]:::client --> DMP[DirectMessageProvider]:::client --> Pages[pages/*]:::client
+    App -- "public routes" --> Pages
+    Pages --> Hooks[components/hooks/*]:::client
+    Pages --> Comp[components/* UI]:::client
+    Hooks --> Utils[utils/chat.js, chatTransport.js]:::client
+    Pages -- "fetch VITE_API_URL" --> API[(NestJS via /api)]:::nestc
+    WSP -- "WebSocket /ws" --> RT[(Spring)]:::springc
+    Hooks -- "second socket (chat)" --> RT
+    classDef client fill:#DCEBF7,stroke:#1D5F8C,color:#12324A
+    classDef nestc fill:#FDE7E4,stroke:#B42318,color:#4A1410
+    classDef springc fill:#DCF2E4,stroke:#1F7A4D,color:#123D27

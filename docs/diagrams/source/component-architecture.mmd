@@ -1,0 +1,53 @@
+---
+title: Main components and their dependencies
+---
+%% id: component-architecture
+flowchart TB
+    subgraph FE["Frontend (React)"]
+        direction TB
+        Router["App.jsx routes"] --> PR["ProtectedRoute<br/>useCurrentUser → /auth/me"]
+        PR --> WSP["WebSocketProvider<br/>global socket + subscribe()"]
+        WSP --> DMP["DirectMessageProvider<br/>conversations, unread count"]
+        DMP --> Layouts["Layout / WorkspaceLayout<br/>Header · Sidebar"]
+        Layouts --> Pages["Pages<br/>Dashboard · Workspaces · Tasks · Chats<br/>Members · Messages · Friends · Notifications · Profile"]
+        Pages --> Hooks["Hooks<br/>useWorkspacePresence · useWorkspaceChat<br/>useWorkspaceConnection · useDirectChat · useFriends"]
+        Pages --> UI["UI kit<br/>Button · Input · Modal · Avatar · Badge …"]
+    end
+
+    subgraph BE1["NestJS"]
+        direction TB
+        Auth["AuthModule<br/>JwtStrategy · JwtAuthGuard"]
+        Feat["Feature modules<br/>Profiles · Workspaces · Invitations<br/>Tasks · Friends · Messages · Health"]
+        RtMod["RealtimeModule<br/>RealtimeService"]
+        PrMod["PrismaModule<br/>PrismaService"]
+        Guard["RealtimeInternalGuard"]
+        Feat --> Auth
+        Feat --> PrMod
+        Feat --> RtMod
+        Feat --> Guard
+    end
+
+    subgraph BE2["Spring Boot"]
+        direction TB
+        Cfg["WebSocketConfig"] --> Hs["JwtHandshakeInterceptor<br/>→ JwtTokenValidator"]
+        Cfg --> H["EchoWebSocketHandler"]
+        H --> PRg["PresenceRegistry"]
+        H --> RRg["WorkspaceRoomRegistry"]
+        H --> Fence["WorkspaceAccessFence"]
+        H --> Clients["WorkspaceAccessClient<br/>WorkspaceMessageClient<br/>DirectMessageClient"]
+        IC["InternalRealtimeController<br/>→ RealtimeInternalSecretValidator"] --> H
+        PC["PresenceController"] --> PRg
+    end
+
+    Pages -- "fetch() REST" --> Feat
+    Pages -- "fetch() REST" --> Auth
+    Hooks -- "WebSocket JSON frames" --> H
+    RtMod -- "internal HTTP" --> IC
+    Clients -- "internal HTTP" --> Guard
+
+    classDef client fill:#DCEBF7,stroke:#1D5F8C,color:#12324A
+    classDef nestc fill:#FDE7E4,stroke:#B42318,color:#4A1410
+    classDef springc fill:#DCF2E4,stroke:#1F7A4D,color:#123D27
+    class Router,PR,WSP,DMP,Layouts,Pages,Hooks,UI client
+    class Auth,Feat,RtMod,PrMod,Guard nestc
+    class Cfg,Hs,H,PRg,RRg,Fence,Clients,IC,PC springc

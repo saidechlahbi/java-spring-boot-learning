@@ -1,0 +1,27 @@
+---
+title: Lifecycle of one WebSocket session in Spring
+---
+%% id: spring-session-states
+stateDiagram-v2
+    [*] --> Handshake: GET /ws with Upgrade header
+    Handshake --> Rejected: no cookie / bad JWT → HTTP 401
+    Rejected --> [*]
+    Handshake --> Connected: JWT valid → attributes.authenticatedUser
+    note right of Connected
+        afterConnectionEstablished:
+        sessionsById.put
+        PresenceRegistry.connect
+    end note
+    Connected --> Joined: workspace.join W<br/>(NestJS says ALLOWED,<br/>fence version unchanged)
+    Joined --> Joined: workspace.join X<br/>(leaves W, joins X)
+    Joined --> Connected: workspace.leave W
+    Joined --> Connected: revoked or workspace deleted<br/>(attribute workspaceId removed)
+    Connected --> Closed: socket closes
+    Joined --> Closed: socket closes<br/>(leave room → maybe user.offline)
+    note right of Closed
+        afterConnectionClosed:
+        sessionsById.remove
+        WorkspaceRoomRegistry.leave
+        PresenceRegistry.disconnect
+    end note
+    Closed --> [*]

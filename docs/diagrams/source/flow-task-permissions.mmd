@@ -1,0 +1,27 @@
+---
+title: Who may update a task (TasksService.updateTask)
+---
+%% id: flow-task-permissions
+flowchart TD
+    S([PATCH task]) --> W{workspace exists?}
+    W -- no --> E404a[404 Workspace does not exist]
+    W -- yes --> M{caller is an active member?}
+    M -- no --> E403a[403 not an active member]
+    M -- yes --> T{task exists in this workspace?}
+    T -- no --> E404b[404 Task does not exist]
+    T -- yes --> R{caller is ADMIN<br/>or task creator?}
+    R -- yes --> A{assign_id given and<br/>not an active member?}
+    A -- yes --> E400a[400 Assignee is not an active member]
+    A -- no --> D{dueAt changed and before today?}
+    D -- yes --> E400b[400 Due date cannot be in the past]
+    D -- no --> OK1([update any fields])
+    R -- no --> AS{caller is the assignee?}
+    AS -- no --> E403b[403 Task can not be updated]
+    AS -- yes --> ST{only status in the body?}
+    ST -- no --> E403c[403 You can only update task status]
+    ST -- yes --> OK2([update status only])
+
+    classDef ok fill:#DCF2E4,stroke:#1F7A4D,color:#123D27
+    classDef err fill:#FDE7E4,stroke:#B42318,color:#4A1410
+    class OK1,OK2 ok
+    class E404a,E404b,E403a,E403b,E403c,E400a,E400b err

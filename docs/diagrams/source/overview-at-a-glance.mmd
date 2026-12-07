@@ -1,0 +1,28 @@
+---
+title: CollabLab at a glance
+---
+%% id: overview-at-a-glance
+flowchart LR
+    U(["👤 User<br/>browser"]):::client
+    subgraph Edge["Nginx — HTTPS :8443"]
+        SPA["React SPA<br/>static files"]:::client
+    end
+    N["NestJS API<br/>auth · workspaces · tasks<br/>invitations · friends · messages"]:::nestc
+    S["Spring Boot<br/>WebSocket /ws<br/>rooms · presence · push"]:::springc
+    DB[("PostgreSQL<br/>8 tables")]:::datac
+    M["Monitoring + backups<br/>Prometheus · Grafana · pg_dump"]:::opsc
+
+    U -- "HTTPS pages" --> SPA
+    U -- "REST /api/* + cookie JWT" --> N
+    U <-- "WebSocket /ws + cookie JWT" --> S
+    N -- "Prisma (only writer)" --> DB
+    S -- "access checks, save messages" --> N
+    N -- "push events, revoke access" --> S
+    M -. watches .-> N & S & DB
+
+    classDef client fill:#DCEBF7,stroke:#1D5F8C,color:#12324A
+    classDef nestc fill:#FDE7E4,stroke:#B42318,color:#4A1410
+    classDef springc fill:#DCF2E4,stroke:#1F7A4D,color:#123D27
+    classDef datac fill:#FEF0C7,stroke:#B54708,color:#4A2604
+    classDef opsc fill:#F2F4F3,stroke:#64776B,color:#22342A
+    style Edge fill:#ECEBF5,stroke:#5B5B7A,color:#24243A

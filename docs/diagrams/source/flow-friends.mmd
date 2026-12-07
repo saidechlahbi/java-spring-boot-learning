@@ -1,0 +1,21 @@
+---
+title: Friend request and acceptance
+---
+%% id: flow-friends
+sequenceDiagram
+    autonumber
+    participant A as Alice (Friends page)
+    participant N as NestJS FriendsService
+    participant DB as PostgreSQL
+    participant S as Spring
+    participant B as Bob (Header / Friends page)
+    A->>N: GET /api/profiles/search?username=bob → {id: 7}
+    A->>N: POST /api/friends/requests {friendId: 7}
+    N->>DB: Bob exists? row (min,max) exists?<br/>none → INSERT PENDING · DECLINED/CANCELLED → renew · else 409
+    N->>S: POST /internal/realtime/users/7/notifications {type: friend_request}
+    S-->>B: notification.changed → bell counter reloads
+    N-->>A: 201 {friendShip}
+    B->>N: PATCH /api/friends/requests/31/accept
+    N->>DB: Bob is in the pair, not the requester, still PENDING → ACCEPTED (conditional)
+    N-->>B: 200 {accepted}
+    Note over A: no event is sent to Alice.<br/>Her list shows Bob after the next 30 s poll

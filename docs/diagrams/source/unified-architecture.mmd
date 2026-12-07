@@ -1,0 +1,92 @@
+---
+title: CollabLab — unified runtime architecture
+---
+%% id: unified-architecture
+flowchart LR
+    subgraph browser["Browser"]
+        SPA["React 19 SPA<br/>pages · hooks · contexts"]
+        GWS["Global WebSocket<br/>(WebSocketProvider)"]
+        CWS["Chat WebSocket<br/>(useWorkspaceConnection)"]
+        LS[("localStorage<br/>DM conversation list")]
+        SPA --- GWS & CWS
+        SPA --- LS
+    end
+
+    subgraph edge["frontend container — Nginx"]
+        NG80["Nginx :80<br/>/healthz · 308 → HTTPS"]
+        NG443["Nginx :443 TLS<br/>static files · reverse proxy"]
+    end
+
+    subgraph nest["backend-nestjs — NestJS 12 :3000"]
+        REST["REST controllers<br/>auth · profiles · workspaces<br/>invitations · tasks · friends · messages"]
+        NINT["Internal controllers<br/>/internal/realtime/*<br/>RealtimeInternalGuard"]
+        RTS["RealtimeService<br/>HTTP client → Spring"]
+        PRISMA["PrismaService<br/>Prisma 7 + pg adapter"]
+        REST --> PRISMA
+        NINT --> PRISMA
+        REST --> RTS
+    end
+
+    subgraph spring["backend-spring — Spring Boot 4 :8080"]
+        WSH["WebSocket handler /ws<br/>(EchoWebSocketHandler)"]
+        MEM[("In-memory state<br/>sessions · presence · rooms<br/>access fence")]
+        SINT["Internal REST controller<br/>/internal/realtime/*"]
+        CLI["RestClients → NestJS<br/>access · workspace msg · DM"]
+        PRES["PresenceController<br/>/realtime/presence/*"]
+        WSH --- MEM
+        SINT --> WSH
+        WSH --> CLI
+        PRES --- MEM
+    end
+
+    subgraph data["Data"]
+        PG[("PostgreSQL 18<br/>volume postgres_data")]
+        AV[("Avatar files<br/>volume avatar_uploads")]
+    end
+
+    subgraph ops["Operations"]
+        BK["backups<br/>pg_dump + tar, daily"]
+        BV[("collablab_backups")]
+        PROM["Prometheus"]
+        GRAF["Grafana"]
+        EXP["exporters<br/>blackbox · postgres · backup"]
+        KUMA["Uptime Kuma<br/>(not configured)"]
+    end
+
+    SPA -- "HTTPS /api/* (REST, JSON, cookie)" --> NG443
+    SPA -- "HTTPS /uploads/avatars/*" --> NG443
+    GWS -- "WSS /ws (cookie at handshake)" --> NG443
+    CWS -- "WSS /ws" --> NG443
+    NG443 -- "HTTP, /api prefix removed" --> REST
+    NG443 -- "HTTP static files" --> AV
+    NG443 -- "HTTP Upgrade: websocket" --> WSH
+    NG443 -- "HTTP" --> PRES
+
+    RTS -- "POST events · revoke · notify<br/>X-Realtime-Internal-Secret" --> SINT
+    CLI -- "GET access · POST messages<br/>X-Realtime-Internal-Secret" --> NINT
+
+    PRISMA -- "SQL over TCP 5432" --> PG
+    REST -- "write / delete files" --> AV
+
+    BK -- "pg_dump" --> PG
+    BK -- "read-only" --> AV
+    BK --> BV
+    EXP -. "probe /health" .-> NG80 & REST & WSH
+    EXP -. "pg_monitor" .-> PG
+    PROM -. "scrape" .-> EXP
+    GRAF -. "PromQL" .-> PROM
+
+    classDef client fill:#DCEBF7,stroke:#1D5F8C,color:#12324A
+    classDef nestc fill:#FDE7E4,stroke:#B42318,color:#4A1410
+    classDef springc fill:#DCF2E4,stroke:#1F7A4D,color:#123D27
+    classDef datac fill:#FEF0C7,stroke:#B54708,color:#4A2604
+    classDef edgec fill:#ECEBF5,stroke:#5B5B7A,color:#24243A
+    classDef opsc fill:#F2F4F3,stroke:#64776B,color:#22342A
+    classDef unused fill:#FFFFFF,stroke:#8A8A8A,stroke-dasharray:5 4,color:#555555
+    class SPA,GWS,CWS,LS client
+    class REST,NINT,RTS,PRISMA nestc
+    class WSH,MEM,SINT,CLI,PRES springc
+    class PG,AV,BV datac
+    class NG80,NG443 edgec
+    class BK,PROM,GRAF,EXP opsc
+    class KUMA unused

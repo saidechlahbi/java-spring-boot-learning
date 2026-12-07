@@ -1,0 +1,12 @@
+---
+title: Friendship status life cycle
+---
+%% id: friendship-states
+stateDiagram-v2
+    [*] --> PENDING: A sends a request
+    PENDING --> ACCEPTED: receiver accepts
+    PENDING --> DECLINED: receiver declines
+    PENDING --> CANCELLED: sender cancels
+    DECLINED --> PENDING: either user sends again
+    CANCELLED --> PENDING: either user sends again
+    ACCEPTED --> [*]: either user removes → row deleted

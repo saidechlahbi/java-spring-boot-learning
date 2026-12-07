@@ -1,0 +1,33 @@
+---
+title: WebSocket communication — frames in both directions
+---
+%% id: websocket-communication
+sequenceDiagram
+    autonumber
+    participant A as Alice's browser
+    participant S as Spring handler
+    participant N as NestJS
+    participant B as Bob's browser (same room)
+
+    A->>S: {"event":"workspace.join","workspaceId":2}
+    S->>N: GET /internal/realtime/workspaces/2/users/alice/access
+    N-->>S: 200 {"authorized":true}
+    S-->>A: workspace.presence.snapshot {users:[Bob, Alice]}
+    S->>N: access check for each room member (Bob, Alice)
+    S-->>B: user.online {userId: Alice}
+    S-->>A: user.online {userId: Alice}
+
+    A->>S: {"event":"workspace.message.send","workspaceId":2,"data":{"text":"Hi"}}
+    S->>N: POST /internal/realtime/workspaces/2/messages {senderUserId, text}
+    N-->>S: 201 {id: 91, createdAt, …}
+    S->>N: access check for each room member
+    S-->>A: workspace.message.created {message: {id: 91, …}}
+    S-->>B: workspace.message.created {message: {id: 91, …}}
+
+    Note over N,S: Later, Bob changes a task over REST
+    N->>S: POST /internal/realtime/events {event:"task.updated", workspaceId:2, data:{task}}
+    S-->>A: task.updated
+    S-->>B: task.updated
+
+    A->>S: {"event":"workspace.leave","workspaceId":2}
+    S-->>B: user.offline {userId: Alice}

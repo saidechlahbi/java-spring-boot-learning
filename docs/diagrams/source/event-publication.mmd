@@ -1,0 +1,28 @@
+---
+title: NestJS publishes an event — Spring re-checks every recipient
+---
+%% id: event-publication
+sequenceDiagram
+    autonumber
+    participant TS as TasksService (NestJS)
+    participant IC as InternalRealtimeController
+    participant H as EchoWebSocketHandler
+    participant AC as WorkspaceAccessClient
+    participant NI as NestJS /internal/.../access
+    participant R as Room sessions
+    TS->>IC: POST /internal/realtime/events + secret
+    IC->>IC: secret OK? event in task.created/updated/deleted? data is an object?
+    IC->>H: broadcastWorkspaceEvent(event)
+    loop each session in room W
+        H->>AC: checkAccess(W, user)
+        AC->>NI: GET … (2 s connect, 3 s read)
+        NI-->>AC: 200 authorized / 403 / error
+        alt ALLOWED
+            H->>R: send JSON (under lock, if still subscribed and fence unchanged)
+        else DENIED
+            H->>R: workspace.access_revoked to that user, remove from room
+        else UNAVAILABLE
+            H->>H: skip this recipient
+        end
+    end
+    IC-->>TS: 200 {event, workspaceId, accepted: true}

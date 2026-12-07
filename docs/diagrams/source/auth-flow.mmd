@@ -1,0 +1,48 @@
+---
+title: Authentication flow across both backends
+---
+%% id: auth-flow
+sequenceDiagram
+    autonumber
+    actor U as User
+    box rgb(220,235,247) Browser
+    participant B as React app
+    end
+    box rgb(236,235,245) Edge
+    participant N as Nginx
+    end
+    box rgb(253,231,228) NestJS
+    participant A as AuthController / Service
+    participant G as JwtAuthGuard
+    end
+    box rgb(220,242,228) Spring
+    participant I as JwtHandshakeInterceptor
+    end
+    participant DB as PostgreSQL
+
+    U->>B: types username/email + password
+    B->>N: POST /api/auth/login {identifier, password}
+    N->>A: POST /auth/login
+    A->>DB: SELECT user WHERE email = ? OR username = ?
+    A->>A: bcrypt.compare(password, password_hash)
+    A-->>B: 200 · Set-Cookie access_token = JWT(sub, username, exp +1 day), HttpOnly, SameSite=Lax
+    Note over B: JavaScript cannot read the cookie.<br/>The browser attaches it automatically.
+
+    B->>N: GET /api/workspaces (Cookie)
+    N->>G: GET /workspaces
+    G->>G: verify HS256 signature + exp with JWT_SECRET
+    G-->>B: 200 data (or 401 → ProtectedRoute redirects to /login)
+
+    B->>N: GET /ws, Upgrade: websocket (Cookie)
+    N->>I: same request
+    I->>I: read access_token, verify with the same JWT_SECRET,<br/>require sub > 0, username, exp
+    alt valid
+        I-->>B: 101 Switching Protocols
+        Note over I: session attribute authenticatedUser = {userId, username}<br/>no more JWT checks on this socket
+    else invalid / missing
+        I-->>B: 401 (browser fires onerror + onclose)
+    end
+
+    B->>N: POST /api/auth/logout
+    N->>A: POST /auth/logout
+    A-->>B: 201 · cookie cleared (the JWT itself stays valid until exp)

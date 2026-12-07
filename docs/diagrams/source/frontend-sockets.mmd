@@ -1,0 +1,23 @@
+---
+title: Which frontend parts use which socket
+---
+%% id: frontend-sockets
+flowchart LR
+    subgraph G["Global socket — one per logged-in tab (WebSocketProvider)"]
+        WSP["WebSocketProvider<br/>reconnect every 3 s<br/>subscribe(callback)"]
+    end
+    subgraph C["Chat socket — one per open Chats page (useWorkspaceConnection)"]
+        WC["useWorkspaceConnection<br/>backoff 1→15 s, join timeout 10 s,<br/>delivery confirmation 15 s"]
+    end
+    WSP --> PRES["useWorkspacePresence<br/>(WorkspaceLayout)<br/>sends join / leave<br/>reads snapshot, user.online/offline"]
+    WSP --> HDR["Header · Dashboard · Notifications<br/>read notification.changed"]
+    WSP --> DMP["DirectMessageProvider<br/>reads direct-message.created"]
+    WSP --> DC["useDirectChat (Messages)<br/>sends direct-message.send<br/>reads direct-message.created, error"]
+    WSP --> WLY["WorkspaceLayout<br/>reads workspace.access_revoked"]
+    WC --> CH["useWorkspaceChat (Chats)<br/>sends workspace.join, workspace.message.send<br/>reads snapshot, user.online/offline,<br/>workspace.message.created,<br/>workspace.access_revoked, workspace.deleted, error"]
+    T["Tasks.jsx"] -. "task.* events are broadcast<br/>but nobody listens" .-> WSP
+
+    classDef client fill:#DCEBF7,stroke:#1D5F8C,color:#12324A
+    classDef missing fill:#FFFFFF,stroke:#8A8A8A,stroke-dasharray:5 4,color:#555555
+    class WSP,WC,PRES,HDR,DMP,DC,WLY,CH client
+    class T missing

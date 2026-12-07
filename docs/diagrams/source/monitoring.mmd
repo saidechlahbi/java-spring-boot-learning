@@ -1,0 +1,24 @@
+---
+title: Monitoring data flow
+---
+%% id: monitoring
+flowchart LR
+    subgraph targets["Application"]
+        FE["frontend /healthz"]
+        NE["nestjs /health and /health/database"]
+        SP["spring /health"]
+        DB[("PostgreSQL")]
+        BV[("backup.prom file")]
+    end
+    BB["blackbox-exporter<br/>module http_2xx"] -- "HTTP GET every 30 s" --> FE & NE & SP
+    PE["postgres-exporter<br/>user collablab_monitor (pg_monitor)"] --> DB
+    BE["backup-exporter<br/>node-exporter textfile"] --> BV
+    PR["Prometheus<br/>scrape 30 s · rules · 15 d retention"] --> BB & PE & BE
+    PR --> GRm["grafana /metrics"]
+    GR["Grafana<br/>dashboard: CollabLab monitoring"] -- "PromQL" --> PR
+    PR --> AL["alert rules<br/>(no Alertmanager: visible in Prometheus and Grafana only)"]
+
+    classDef opsc fill:#F2F4F3,stroke:#64776B,color:#22342A
+    classDef app fill:#DCEBF7,stroke:#1D5F8C,color:#12324A
+    class BB,PE,BE,PR,GR,GRm,AL opsc
+    class FE,NE,SP,DB,BV app

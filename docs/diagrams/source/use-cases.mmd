@@ -1,0 +1,37 @@
+---
+title: Main use cases by actor
+---
+%% id: use-cases
+flowchart LR
+    visitor([Visitor])
+    user([Registered user])
+    member([Workspace member])
+    admin([Workspace admin])
+    owner([Workspace owner])
+
+    subgraph Account["Account and social"]
+        UC1[Register and log in]
+        UC2[Edit profile and avatar]
+        UC3[Find a user by username]
+        UC4[Send, accept or remove friends]
+        UC5[Send direct messages]
+    end
+
+    subgraph Team["Workspace collaboration"]
+        UC6[Create a workspace]
+        UC7[View tasks, members, chat]
+        UC8[Create tasks and chat]
+        UC9[Invite users]
+        UC10[Remove members]
+        UC11[Change roles, rename or delete workspace]
+        UC12[Accept or decline an invitation]
+    end
+
+    visitor --> UC1
+    user --> UC2 & UC3 & UC4 & UC5 & UC6 & UC12
+    member --> UC7 & UC8
+    admin --> UC9 & UC10
+    owner --> UC11
+
+    classDef actor fill:#DCEBF7,stroke:#1D5F8C,color:#12324A
+    class visitor,user,member,admin,owner actor

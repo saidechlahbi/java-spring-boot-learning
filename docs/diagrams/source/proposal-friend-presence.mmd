@@ -1,0 +1,20 @@
+---
+title: PROPOSED — friend presence (not implemented)
+---
+%% id: proposal-friend-presence
+sequenceDiagram
+    autonumber
+    participant A as Alice's browser
+    participant S as Spring
+    participant N as NestJS
+    participant B as Bob's browser (friend)
+    Note over S,N: Proposed endpoints shown in italics in the text below
+    A->>S: WebSocket opens (first session of Alice)
+    S->>S: PresenceRegistry.connect → became online
+    S->>N: GET /internal/realtime/users/alice/friends (proposed)
+    N-->>S: {friendIds: [bob, …]}
+    S-->>B: friend.presence {userId: alice, online: true} (proposed event)
+    B->>N: GET /api/friends
+    N->>S: POST /internal/realtime/presence/online {userIds} (proposed)
+    S-->>N: {onlineUserIds}
+    N-->>B: friends with online: true/false

@@ -1,0 +1,103 @@
+---
+title: CollabLab database (PostgreSQL)
+---
+%% id: database-er
+erDiagram
+    User {
+        int id PK
+        string firstName
+        string lastName
+        string displayName "nullable"
+        string avatarUrl "nullable"
+        string username UK
+        string email UK
+        string password_hash "bcrypt"
+        datetime createdAt
+        datetime updatedAt
+    }
+    Workspace {
+        int id PK
+        string name
+        int owner_id FK "→ User"
+        string description "nullable"
+        datetime createdAt
+        datetime updatedAt
+    }
+    WorkspaceMember {
+        int id PK
+        WorkspaceRole role "ADMIN | MEMBER"
+        int workspace_id FK "UK with user_id"
+        int user_id FK
+        datetime joinedAt
+        datetime leftAt "null = active"
+        datetime createdAt
+        datetime updatedAt
+    }
+    Invitation {
+        int id PK
+        int workspace_id FK "UK with inviteeId"
+        string token_hash UK "nullable, never set"
+        InvitationStatus status
+        datetime expiresAt
+        datetime respondedAt "nullable"
+        int invitedById FK
+        int inviteeId FK
+        datetime createdAt
+        datetime updatedAt
+    }
+    Task {
+        int id PK
+        int workspace_id FK
+        int createdById FK "→ User"
+        int assign_id FK "nullable → member"
+        string title
+        string description "nullable"
+        TaskStatus status "default TODO"
+        TaskPriority priority "default MEDIUM"
+        datetime dueAt "nullable"
+        int position "default 0, never changed"
+        datetime createdAt
+        datetime updatedAt
+    }
+    Message {
+        int id PK
+        string body
+        int workspace_id FK
+        int user_id FK "→ member"
+        datetime createdAt
+        datetime updatedAt
+    }
+    DirectMessage {
+        int id PK
+        int senderUserId FK
+        int recipientUserId FK
+        string text
+        datetime createdAt
+    }
+    Friendship {
+        int id PK
+        int userLowId FK "CHECK low < high"
+        int userHighId FK
+        int requestedById FK "CHECK in pair"
+        FriendshipStatus status
+        datetime respondedAt "nullable"
+        datetime createdAt
+        datetime updatedAt
+    }
+
+    User ||--o{ Workspace : "owns"
+    User ||--o{ WorkspaceMember : "has memberships"
+    Workspace ||--o{ WorkspaceMember : "has members"
+    Workspace ||--o{ Invitation : "has invitations"
+    User ||--o{ Invitation : "sends (invitedById)"
+    User ||--o{ Invitation : "receives (inviteeId)"
+    Workspace ||--o{ Task : "contains"
+    User ||--o{ Task : "creates (createdById)"
+    WorkspaceMember |o--o{ Task : "is assigned (workspace_id, assign_id)"
+    Workspace ||--o{ Message : "contains"
+    WorkspaceMember ||--o{ Message : "writes (workspace_id, user_id)"
+    User ||--o{ DirectMessage : "sends"
+    User ||--o{ DirectMessage : "receives"
+    User ||--o{ Friendship : "lower id of pair"
+    User ||--o{ Friendship : "higher id of pair"
+    User ||--o{ Friendship : "requested"

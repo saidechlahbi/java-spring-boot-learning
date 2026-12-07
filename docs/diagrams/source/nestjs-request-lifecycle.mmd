@@ -1,0 +1,33 @@
+---
+title: What happens to PATCH /api/workspaces/2/tasks/15 inside NestJS
+---
+%% id: nestjs-request-lifecycle
+sequenceDiagram
+    autonumber
+    participant N as Nginx
+    participant MW as Middleware<br/>(cookie-parser)
+    participant G as JwtAuthGuard<br/>+ JwtStrategy
+    participant P as Pipes<br/>ParseIntPipe · ValidationPipe
+    participant C as TasksController
+    participant S as TasksService
+    participant DB as PostgreSQL (Prisma)
+    participant R as RealtimeService
+    N->>MW: PATCH /workspaces/2/tasks/15 (prefix /api removed)
+    MW->>G: req.cookies.access_token
+    alt token missing, invalid or expired
+        G-->>N: 401 Unauthorized
+    end
+    G->>P: req.user = {userId, username}
+    P->>P: "2" → 2, "15" → 15, body → UpdateTaskDto
+    alt invalid id or body
+        P-->>N: 400 {message: [...]}
+    end
+    P->>C: updateTask(req, 2, 15, dto)
+    C->>S: updateTask(userId, 2, 15, dto)
+    S->>DB: BEGIN · lock workspace (FOR KEY SHARE) · lock memberships and task (FOR UPDATE)
+    S->>S: role / creator / assignee rules
+    S->>DB: UPDATE "Task" · COMMIT
+    S->>R: publishEvent({event: "task.updated", workspaceId: 2, data: {task}})
+    R-->>S: ok (or error, which is logged and ignored)
+    S-->>C: {updatedTask}
+    C-->>N: 200 JSON

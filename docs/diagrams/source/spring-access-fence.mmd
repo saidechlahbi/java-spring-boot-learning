@@ -1,0 +1,20 @@
+---
+title: WorkspaceAccessFence rejects a join made stale by a revocation
+---
+%% id: spring-access-fence
+sequenceDiagram
+    autonumber
+    participant B as Bob's browser
+    participant H as Spring handler
+    participant F as AccessFence
+    participant N as NestJS
+    participant A as Admin (via NestJS)
+    B->>H: workspace.join 2
+    H->>F: currentVersion(2) → 0 (remembered)
+    H->>N: GET access (workspace 2, Bob)
+    A->>N: DELETE /workspaces/2/members/Bob
+    N->>H: POST /internal/.../workspaces/2/users/Bob/revoke
+    H->>F: invalidate(2) → version 1
+    N-->>H: 200 {authorized: true} (answer computed before the removal)
+    H->>F: isCurrent(2, 0)? → false
+    H-->>B: error workspace_access_changed "Please try again"

@@ -1,0 +1,30 @@
+---
+title: Trust boundaries
+---
+%% id: trust-boundaries
+flowchart LR
+    subgraph internet["Untrusted zone: the browser"]
+        B[Browser / React app]
+    end
+    subgraph edge["Edge: TLS ends here"]
+        N[Nginx :443]
+    end
+    subgraph private["Private Docker network: services trust each other via a shared secret"]
+        API[NestJS API]
+        RT[Spring real-time server]
+        DB[(PostgreSQL)]
+    end
+    B -- "1 · JWT cookie checked<br/>on every REST request" --> N
+    B -- "2 · JWT cookie checked once,<br/>at the WebSocket handshake" --> N
+    N --> API
+    N --> RT
+    API -- "3 · X-Realtime-Internal-Secret" --> RT
+    RT -- "3 · X-Realtime-Internal-Secret" --> API
+    API -- "4 · database user and password" --> DB
+
+    classDef untrusted fill:#FDE7E4,stroke:#B42318,color:#4A1410
+    classDef edgec fill:#ECEBF5,stroke:#5B5B7A,color:#24243A
+    classDef trusted fill:#DCF2E4,stroke:#1F7A4D,color:#123D27
+    class B untrusted
+    class N edgec
+    class API,RT,DB trusted

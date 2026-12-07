@@ -1,0 +1,33 @@
+---
+title: NestJS module dependency graph
+---
+%% id: nestjs-modules
+flowchart TB
+    App["AppModule"]
+    Config["ConfigModule<br/>(global)"]
+    Prisma["PrismaModule<br/>exports PrismaService"]
+    Auth["AuthModule<br/>exports JwtStrategy, PassportModule"]
+    Realtime["RealtimeModule<br/>exports RealtimeService"]
+    Health["HealthModule"]
+    Profiles["ProfilesModule"]
+    Workspaces["WorkspacesModule<br/>(+ RealtimeInternalGuard)"]
+    Invitations["InvitationsModule"]
+    Tasks["TasksModule"]
+    Friends["FriendsModule"]
+    Messages["MessagesModule"]
+
+    App --> Config & Health & Auth & Prisma & Profiles & Workspaces & Invitations & Tasks & Friends & Messages & Realtime
+    Health --> Prisma
+    Auth --> Prisma
+    Profiles --> Prisma & Auth
+    Workspaces --> Prisma & Auth & Realtime
+    Invitations --> Prisma & Auth & Realtime
+    Tasks --> Prisma & Auth & Realtime
+    Friends --> Prisma & Auth & Realtime
+    Messages --> Prisma & Auth
+    Messages -. "reuses the guard class" .-> Workspaces
+
+    classDef nestc fill:#FDE7E4,stroke:#B42318,color:#4A1410
+    classDef infra fill:#ECEBF5,stroke:#5B5B7A,color:#24243A
+    class Health,Profiles,Workspaces,Invitations,Tasks,Friends,Messages nestc
+    class App,Config,Prisma,Auth,Realtime infra

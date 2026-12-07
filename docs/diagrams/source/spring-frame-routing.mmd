@@ -1,0 +1,19 @@
+---
+title: How Spring routes a frame from the browser
+---
+%% id: spring-frame-routing
+flowchart TD
+    F([text frame]) --> J{valid JSON?}
+    J -- no --> E1[error invalid_json]
+    J -- yes --> EV{event}
+    EV -- missing --> E2[error invalid_event]
+    EV -- "workspace.join" --> WJ["validate id → ask NestJS access →<br/>under lock: check fence, leave old room,<br/>join room, send snapshot →<br/>broadcast user.online / user.offline"]
+    EV -- "workspace.leave" --> WL["under lock: leave room if it is the current one →<br/>broadcast user.offline"]
+    EV -- "workspace.message.send" --> WM["validate text 1..2000 →<br/>under lock: session must be in that room →<br/>NestJS saves → broadcast workspace.message.created"]
+    EV -- "direct-message.send" --> DMS["validate recipient and text →<br/>NestJS saves → send direct-message.created<br/>to all sessions of recipient and sender"]
+    EV -- other --> E3[error unsupported_event]
+
+    classDef springc fill:#DCF2E4,stroke:#1F7A4D,color:#123D27
+    classDef err fill:#FDE7E4,stroke:#B42318,color:#4A1410
+    class F,J,EV,WJ,WL,WM,DMS springc
+    class E1,E2,E3 err

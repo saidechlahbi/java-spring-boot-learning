@@ -1,0 +1,23 @@
+---
+title: Alice sends Bob a direct message
+---
+%% id: flow-direct-message
+sequenceDiagram
+    autonumber
+    participant A as Alice (useDirectChat, global socket)
+    participant S as Spring handler
+    participant N as NestJS MessagesService
+    participant DB as PostgreSQL
+    participant BP as Bob's DirectMessageProvider
+    participant BH as Bob's Header
+    A->>S: {"event":"direct-message.send","data":{"recipientUserId":7,"text":"Hi"}}
+    S->>S: recipient 1..2^31-1? text 1..2000?
+    S->>N: POST /internal/realtime/direct-messages {senderUserId, recipientUserId, text}
+    N->>DB: both users exist? INSERT "DirectMessage"
+    N-->>S: 201 {id, createdAt, …}
+    S->>S: targets = all sessions of Bob + all sessions of Alice
+    S-->>A: direct-message.created → pending send confirmed
+    S-->>BP: direct-message.created
+    BP->>BP: Bob is not reading this conversation → add to unreadIds,<br/>move Alice to the top, save to localStorage
+    BP->>N: GET /api/profiles/<aliceId> (first time only)
+    BP-->>BH: unreadCount + 1 → badge

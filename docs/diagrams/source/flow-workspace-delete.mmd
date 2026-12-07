@@ -1,0 +1,24 @@
+---
+title: Owner deletes a workspace while a member is in its chat
+---
+%% id: flow-workspace-delete
+sequenceDiagram
+    autonumber
+    actor O as Owner
+    participant W as Workspaces.jsx
+    participant N as NestJS WorkspacesService
+    participant DB as PostgreSQL
+    participant S as Spring
+    participant M as Member's Chats page (chat socket)
+    O->>W: Delete → confirm
+    W->>N: DELETE /api/workspaces/2
+    N->>DB: SELECT workspace (404 if missing)
+    N->>N: owner_id == user? else 403
+    N->>DB: DELETE "Workspace" WHERE id = 2 AND owner_id = user
+    Note over DB: CASCADE → members, invitations, tasks, messages<br/>deferred membership keys checked at COMMIT
+    N->>S: POST /internal/realtime/workspaces/2/revoke (+ secret)
+    S->>S: fence.invalidate(2), room 2 emptied
+    S-->>M: workspace.deleted {message: "This workspace was deleted"}
+    M-->>M: chat stops: "no longer available to you"
+    S-->>N: 200 {removedSessionCount, affectedUserCount, …}
+    N-->>W: 200 {message: "Workspace deleted successfully"}

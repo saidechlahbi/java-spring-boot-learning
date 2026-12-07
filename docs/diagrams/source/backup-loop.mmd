@@ -1,0 +1,26 @@
+---
+title: Backup service loop (backup.sh)
+---
+%% id: backup-loop
+flowchart TD
+    S([container starts: backup.sh loop]) --> O["run backup.sh once"]
+    O --> L{flock on .backup.lock}
+    L -- busy --> SK[skip this run]
+    L -- acquired --> C["remove old .partial.* folders<br/>create .partial.XXXXXX"]
+    C --> D["pg_dump --format=custom → database.dump<br/>pg_restore --list (verify)"]
+    D --> A["tar -czf avatars.tar.gz from /avatars<br/>tar -tzf (verify)"]
+    A --> H["sha256sum → SHA256SUMS<br/>completed-at, .complete marker"]
+    H --> M["rename to collablab-UTCTIME-ID<br/>(atomic: a set is complete or absent)"]
+    M --> R["delete the oldest sets beyond BACKUP_KEEP_COUNT (7)"]
+    R --> W["write backup.prom<br/>last_success_timestamp, interval, retained_sets"]
+    W --> OKs{succeeded?}
+    SK --> OKs
+    OKs -- yes --> Z["sleep BACKUP_INTERVAL_SECONDS (86400)"]
+    OKs -- no --> Y["sleep 300 s and retry"]
+    Z --> O
+    Y --> O
+
+    classDef opsc fill:#F2F4F3,stroke:#64776B,color:#22342A
+    classDef datac fill:#FEF0C7,stroke:#B54708,color:#4A2604
+    class S,O,L,SK,C,R,W,OKs,Z,Y opsc
+    class D,A,H,M datac

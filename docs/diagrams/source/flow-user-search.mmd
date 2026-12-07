@@ -1,0 +1,16 @@
+---
+title: Starting a direct conversation from a username
+---
+%% id: flow-user-search
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant M as Messages.jsx
+    participant DMP as DirectMessageProvider
+    participant N as NestJS ProfileService
+    U->>M: types "bob", Open
+    M->>N: GET /api/profiles/search?username=bob
+    N-->>M: 200 {user: {id: 7, username: "bob", …}} or 404
+    M->>DMP: rememberConversation(user)
+    DMP->>DMP: put Bob first in the list, save to localStorage
+    M->>M: setRecipientId(7) → useDirectChat loads the history (9.10)

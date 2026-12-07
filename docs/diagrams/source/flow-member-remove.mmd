@@ -1,0 +1,24 @@
+---
+title: An admin removes a member who is online
+---
+%% id: flow-member-remove
+sequenceDiagram
+    autonumber
+    actor A as Admin
+    participant MP as Members.jsx
+    participant N as NestJS WorkspacesService
+    participant DB as PostgreSQL
+    participant S as Spring
+    participant X as Removed user's browser
+    participant O as Other members
+    A->>MP: Remove Bob
+    MP->>N: DELETE /api/workspaces/2/members/7
+    N->>DB: actor is active ADMIN? target active? target not owner?<br/>non-owner admin may only remove MEMBERs
+    N->>DB: BEGIN · UPDATE WorkspaceMember SET leftAt = now()<br/>· UPDATE Task SET assign_id = NULL WHERE assign_id = 7 · COMMIT
+    N->>S: POST /internal/realtime/workspaces/2/users/7/revoke
+    S->>S: fence.invalidate(2), remove Bob's sessions from room 2
+    S-->>X: workspace.access_revoked
+    X-->>X: WorkspaceLayout → navigate("/workspaces")
+    S-->>O: user.offline {userId: 7}
+    N-->>MP: 200 {message: "Member removed…"}
+    MP->>MP: remove Bob from the list

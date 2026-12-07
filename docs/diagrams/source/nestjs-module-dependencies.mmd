@@ -1,0 +1,24 @@
+---
+title: NestJS module dependencies
+---
+%% id: nestjs-module-dependencies
+flowchart LR
+    App[AppModule]:::nestc
+    Auth[AuthModule]:::nestc
+    Prof[ProfilesModule]:::nestc
+    WS[WorkspacesModule]:::nestc
+    Inv[InvitationsModule]:::nestc
+    Task[TasksModule]:::nestc
+    Fr[FriendsModule]:::nestc
+    Msg[MessagesModule]:::nestc
+    Health[HealthModule]:::nestc
+    RT[RealtimeModule<br/>HTTP client to Spring]:::springc
+    PR[PrismaModule<br/>DB access]:::datac
+    App --> Auth & Prof & WS & Inv & Task & Fr & Msg & Health & RT & PR
+    Prof & WS & Inv & Task & Fr & Msg --> Auth
+    Auth & Prof & WS & Inv & Task & Fr & Msg & Health --> PR
+    WS & Inv & Task & Fr --> RT
+    Msg -. "imports RealtimeInternalGuard file" .-> WS
+    classDef nestc fill:#FDE7E4,stroke:#B42318,color:#4A1410
+    classDef springc fill:#DCF2E4,stroke:#1F7A4D,color:#123D27
+    classDef datac fill:#FEF0C7,stroke:#B54708,color:#4A2604

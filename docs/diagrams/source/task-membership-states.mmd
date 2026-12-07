@@ -1,0 +1,19 @@
+---
+title: Task status and membership life cycles
+---
+%% id: task-membership-states
+stateDiagram-v2
+    state "Task status" as TS {
+        [*] --> TODO
+        TODO --> IN_PROGRESS
+        IN_PROGRESS --> DONE
+        DONE --> TODO
+        TODO --> DONE
+        IN_PROGRESS --> TODO
+        DONE --> IN_PROGRESS
+    }
+    state "Membership" as MS {
+        [*] --> Active: workspace created (ADMIN) or invitation accepted (MEMBER)
+        Active --> Left: leave or removed → leftAt = now, tasks unassigned
+        Left --> Active: new invitation accepted → leftAt = null, role MEMBER
+    }

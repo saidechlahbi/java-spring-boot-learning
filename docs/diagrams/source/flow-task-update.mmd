@@ -1,0 +1,22 @@
+---
+title: The assignee moves a task to "In progress"
+---
+%% id: flow-task-update
+sequenceDiagram
+    autonumber
+    actor B as Bob (assignee)
+    participant T as Tasks.jsx (Bob)
+    participant N as NestJS TasksService
+    participant DB as PostgreSQL
+    participant S as Spring
+    participant O as Alice's Tasks page
+    B->>T: picks "In Progress" in the status drop-down
+    T->>N: PATCH /api/workspaces/2/tasks/15 {status: "IN_PROGRESS"}
+    N->>DB: BEGIN · workspace FOR KEY SHARE · memberships FOR UPDATE · task FOR UPDATE
+    N->>N: Bob is assignee, body has only status → allowed
+    N->>DB: UPDATE "Task" · COMMIT
+    N->>S: POST /internal/realtime/events {task.updated, workspaceId: 2, data: {task}}
+    S-->>O: task.updated (received by Alice's global socket)
+    Note over O: Tasks.jsx has no subscriber,<br/>so Alice's board stays stale until she reloads
+    N-->>T: 200 {updatedTask}
+    T->>T: update the card locally

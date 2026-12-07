@@ -1,0 +1,84 @@
+---
+title: Spring real-time — main classes
+---
+%% id: spring-classes
+classDiagram
+    direction LR
+    class WebSocketConfig {
+      registerWebSocketHandlers()
+      /ws + allowed origins
+    }
+    class JwtHandshakeInterceptor {
+      beforeHandshake() bool
+      -readAccessToken(cookieHeader)
+    }
+    class JwtTokenValidator {
+      validate(token) AuthenticatedUser
+    }
+    class EchoWebSocketHandler {
+      -Map~String,WebSocketSession~ sessionsById
+      -Object workspacePresenceLock
+      handleTextMessage(session, message)
+      afterConnectionEstablished(session)
+      afterConnectionClosed(session, status)
+      broadcastWorkspaceEvent(event)
+      revokeWorkspaceMember(w, u)
+      revokeWorkspace(w)
+      sendNotificationChangedToUser(u, type)
+      -broadcastToWorkspace(w, event)
+      -sendJson(session, event)
+    }
+    class PresenceRegistry {
+      -Map~Long,Set~String~~ sessionsByUser
+      connect(u, s) bool
+      disconnect(u, s) bool
+      sessionIdsForUser(u)
+      uniqueOnlineUserCount()
+    }
+    class WorkspaceRoomRegistry {
+      join(w, user, s) bool
+      leave(w, u, s) bool
+      sessionIdsInWorkspace(w)
+      onlineUsersInWorkspace(w)
+      revokeUser(w, u)
+      revokeWorkspace(w)
+    }
+    class WorkspaceAccessFence {
+      currentVersion(w) long
+      invalidate(w)
+      isCurrent(w, version) bool
+    }
+    class WorkspaceAccessClient {
+      checkAccess(w, u) WorkspaceAccessStatus
+    }
+    class WorkspaceMessageClient {
+      createWorkspaceMessage(w, request) JsonNode
+    }
+    class DirectMessageClient {
+      createDirectMessage(request) JsonNode
+    }
+    class InternalRealtimeController {
+      POST workspaces/w/users/u/revoke
+      POST workspaces/w/revoke
+      POST events
+      POST users/u/notifications
+    }
+    class RealtimeInternalSecretValidator {
+      isValid(secret) bool
+    }
+    class PresenceController {
+      GET /realtime/presence/connected-members
+    }
+    WebSocketConfig --> JwtHandshakeInterceptor
+    WebSocketConfig --> EchoWebSocketHandler
+    JwtHandshakeInterceptor --> JwtTokenValidator
+    EchoWebSocketHandler --> PresenceRegistry
+    EchoWebSocketHandler --> WorkspaceRoomRegistry
+    EchoWebSocketHandler --> WorkspaceAccessFence
+    EchoWebSocketHandler --> WorkspaceAccessClient
+    EchoWebSocketHandler --> WorkspaceMessageClient
+    EchoWebSocketHandler --> DirectMessageClient
+    InternalRealtimeController --> EchoWebSocketHandler
+    InternalRealtimeController --> RealtimeInternalSecretValidator
+    PresenceController --> JwtTokenValidator
+    PresenceController --> PresenceRegistry

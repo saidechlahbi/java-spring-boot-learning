@@ -1,0 +1,23 @@
+---
+title: Saving a profile with a new avatar
+---
+%% id: flow-profile-avatar
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant P as Profile.jsx
+    participant N as NestJS ProfileService
+    participant DB as PostgreSQL
+    participant FS as uploads/avatars volume
+    U->>P: edits names, picks image.png, Save
+    P->>N: PATCH /api/profiles/me {firstName, lastName, displayName}
+    N->>DB: UPDATE "User"
+    N-->>P: 200 {user}
+    P->>N: POST /api/profiles/me/avatar (multipart)
+    N->>N: Multer ≤ 2 MiB → ParseFilePipe (MIME) → file-type (magic bytes)
+    N->>FS: write <uuid>.png
+    N->>DB: UPDATE "User" SET avatarUrl = '/uploads/avatars/<uuid>.png'
+    N->>FS: delete previous avatar file
+    N-->>P: 201 {updateUser: {id, avatarUrl}}
+    P->>P: window.dispatchEvent("profile-updated")
+    Note over P: Header and Messages reload GET /profiles/me<br/>and show the new picture

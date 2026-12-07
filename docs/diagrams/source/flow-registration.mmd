@@ -1,0 +1,23 @@
+---
+title: Registration
+---
+%% id: flow-registration
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant R as Register.jsx
+    participant A as NestJS AuthController/Service
+    participant DB as PostgreSQL
+    U->>R: fills the form, clicks Create Account
+    R->>R: browser checks: passwords match, all fields filled,<br/>email contains @, password ≥ 8
+    R->>A: POST /api/auth/register {firstName, lastName, username, email, password}
+    A->>A: ValidationPipe: trim, lowercase email/username, DTO rules
+    A->>DB: SELECT user WHERE email = ? OR username = ?
+    alt already exists
+        A-->>R: 409 "Email or username already exists"
+    else new
+        A->>A: bcrypt.hash(password, 10)
+        A->>DB: INSERT "User"
+        A-->>R: 201 {email, username, firstName, lastName}
+        R-->>U: navigate to /login with "Account created successfully"
+    end

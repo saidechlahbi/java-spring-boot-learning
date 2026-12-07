@@ -1,0 +1,20 @@
+---
+title: What refreshes the notification counter
+---
+%% id: flow-notifications
+flowchart LR
+    E1["page mount"] --> L
+    E2["WS notification.changed<br/>(new invitation or friend request)"] --> L
+    E3["window invitations-updated<br/>(after accept/decline)"] --> L
+    E4["window friends-updated<br/>(after a friend action)"] --> L
+    E5["window realtime-connected /<br/>realtime-reconnected"] --> L
+    L["loadNotificationCount()<br/>one request at a time,<br/>queues one more if busy"] --> R1["GET /invitations/me"]
+    L --> R2["GET /friends/requests"]
+    R1 & R2 --> C["counter = invitations.length + received.length"]
+
+    classDef client fill:#DCEBF7,stroke:#1D5F8C,color:#12324A
+    classDef nestc fill:#FDE7E4,stroke:#B42318,color:#4A1410
+    classDef springc fill:#DCF2E4,stroke:#1F7A4D,color:#123D27
+    class E1,E3,E4,E5,L,C client
+    class R1,R2 nestc
+    class E2 springc
